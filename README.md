@@ -6,7 +6,7 @@
 
 **中文** | [English](#english)
 
-给 AI Agent（最初为 Grok Bot 制作）用的跨平台桌面状态信号灯：`green` / `yellow` / `red`。**三平台都有像素风桌面悬浮灯**（macOS 为 Swift App；Linux / Windows 为 Python + pygame，共用同一套 `status.json` + `set-status`）。另有终端监视与可选系统托盘。
+专为 **Grok Bot** 打造的跨平台像素风桌面状态信号灯：`green` / `yellow` / `red`。**三平台都有像素风桌面悬浮灯**（macOS 为 Swift App；Linux / Windows 为 Python + pygame，共用同一套 `status.json` + `set-status`）。另有终端监视与可选系统托盘。
 
 AI 助手干活时用一条命令把灯切到 绿 / 黄 / 红，你瞄一眼就知道它是在推进、在等你，还是卡住了。
 
@@ -240,7 +240,7 @@ Windows 把 `python3` 换成 `python` 即可。macOS 桌面灯仍请用 `bash in
 
 ## English
 
-Cross-platform pixel-art desktop status light for AI agents (originally built for Grok Bot): `green` / `yellow` / `red`, with ground shadows that shift direction with the local time of day. **All three platforms** ship a pixel floating desktop light (macOS: Swift; Linux/Windows: Python + pygame) on the same `status.json` + `set-status` protocol, plus a terminal watcher and optional system tray.
+Cross-platform pixel-art desktop status light built specifically for **Grok Bot**: `green` / `yellow` / `red`, with ground shadows that shift direction with the local time of day. **All three platforms** ship a pixel floating desktop light (macOS: Swift; Linux/Windows: Python + pygame) on the same `status.json` + `set-status` protocol, plus a terminal watcher and optional system tray.
 
 ### Shared protocol
 
