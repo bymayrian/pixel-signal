@@ -1,4 +1,4 @@
-# Grok Bot 状态灯 · Grok Bot Status Light
+# 像素状态灯 · Pixel Signal
 
 <p align="center">
   <img src="docs/preview.gif" alt="Grok Bot 状态灯动图：绿黄红切换" width="280">
@@ -6,7 +6,7 @@
 
 **中文** | [English](#english)
 
-为 Grok Bot 做的跨平台状态信号：`green` / `yellow` / `red`。**三平台都有像素风桌面悬浮灯**（macOS 为 Swift App；Linux / Windows 为 Python + pygame，共用同一套 `status.json` + `set-status`）。另有终端监视与可选系统托盘。
+给 AI Agent（最初为 Grok Bot 制作）用的跨平台桌面状态信号灯：`green` / `yellow` / `red`。**三平台都有像素风桌面悬浮灯**（macOS 为 Swift App；Linux / Windows 为 Python + pygame，共用同一套 `status.json` + `set-status`）。另有终端监视与可选系统托盘。
 
 AI 助手干活时用一条命令把灯切到 绿 / 黄 / 红，你瞄一眼就知道它是在推进、在等你，还是卡住了。
 
@@ -55,8 +55,8 @@ AI 助手干活时用一条命令把灯切到 绿 / 黄 / 红，你瞄一眼就�
 ### 安装
 
 ```bash
-git clone https://github.com/rw174655-ux/xiaomei-signal.git
-cd xiaomei-signal
+git clone https://github.com/bymayrian/pixel-signal.git
+cd pixel-signal
 bash install.sh
 ```
 
@@ -96,8 +96,8 @@ bash uninstall.sh --purge  # 连状态目录一起删
 ### 安装
 
 ```bash
-git clone https://github.com/rw174655-ux/xiaomei-signal.git
-cd xiaomei-signal
+git clone https://github.com/bymayrian/pixel-signal.git
+cd pixel-signal
 bash install-linux.sh
 sudo apt install python3-pygame   # 若尚未安装
 ```
@@ -148,7 +148,6 @@ bash uninstall-linux.sh --purge  # 删除整个数据目录
 ---
 
 ## Windows（像素悬浮灯 + CLI）
-## Windows（像素悬浮灯 + CLI）
 
 ### 功能
 
@@ -166,8 +165,8 @@ bash uninstall-linux.sh --purge  # 删除整个数据目录
 在 PowerShell：
 
 ```powershell
-git clone https://github.com/rw174655-ux/xiaomei-signal.git
-cd xiaomei-signal
+git clone https://github.com/bymayrian/pixel-signal.git
+cd pixel-signal
 powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
 python -m pip install --user pygame
 ```
@@ -241,7 +240,7 @@ Windows 把 `python3` 换成 `python` 即可。macOS 桌面灯仍请用 `bash in
 
 ## English
 
-Cross-platform status signal for Grok Bot: `green` / `yellow` / `red`. **All three platforms** ship a pixel floating desktop light (macOS: Swift; Linux/Windows: Python + pygame) on the same `status.json` + `set-status` protocol, plus a terminal watcher and optional system tray.
+Cross-platform pixel-art desktop status light for AI agents (originally built for Grok Bot): `green` / `yellow` / `red`, with ground shadows that shift direction with the local time of day. **All three platforms** ship a pixel floating desktop light (macOS: Swift; Linux/Windows: Python + pygame) on the same `status.json` + `set-status` protocol, plus a terminal watcher and optional system tray.
 
 ### Shared protocol
 
@@ -255,7 +254,7 @@ Status file fields: `state`, `label`, `detail`, `updatedAt`. Directories:
 ### macOS
 
 ```bash
-git clone https://github.com/rw174655-ux/xiaomei-signal.git && cd xiaomei-signal && bash install.sh
+git clone https://github.com/bymayrian/pixel-signal.git && cd pixel-signal && bash install.sh
 bash "$HOME/Library/Application Support/XiaomeiSignal/set-status" green|yellow|red "<text>" "<agent>"
 ```
 
