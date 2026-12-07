@@ -4,7 +4,6 @@
 set -uo pipefail
 
 SUPPORT_DIR="$HOME/Library/Application Support/XiaomeiSignal"
-APP="$HOME/Applications/小梅信号灯.app"
 LABEL="local.xiaomei.signal.watch"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
@@ -13,8 +12,9 @@ launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || launchctl unload "$PLIST"
 rm -f "$PLIST"
 
 echo "==> Quitting and removing app"
-pkill -f "$APP/Contents/MacOS/XiaomeiSignal" 2>/dev/null || true
-rm -rf "$APP"
+pkill -x XiaomeiSignal 2>/dev/null || true
+rm -rf "$HOME/Applications/Grok Bot 状态灯.app"
+rm -rf "$HOME/Applications/小梅信号灯.app"
 
 if [ "${1:-}" = "--purge" ]; then
   echo "==> Removing $SUPPORT_DIR"

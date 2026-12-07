@@ -4,11 +4,21 @@ import Cocoa
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static let statusPath = NSHomeDirectory() + "/Library/Application Support/XiaomeiSignal/status.json"
     static let ackPath = NSHomeDirectory() + "/Library/Application Support/XiaomeiSignal/user-ack.json"
+    /// Must match watch-grok-bot.sh. Present ⇒ user chose 退出; watcher must not relaunch.
+    static let dismissedPath = NSHomeDirectory() + "/Library/Application Support/XiaomeiSignal/user-dismissed"
+    /// Epoch seconds written by the watcher immediately before `open`.
+    static let watcherTokenPath = NSHomeDirectory() + "/Library/Application Support/XiaomeiSignal/launched-by-watcher"
+    static var supportDirectory: String {
+        (statusPath as NSString).deletingLastPathComponent
+    }
 
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var panel: NSPanel!
     var light: PixelTrafficLightView!
     var timer: Timer?
+    var lightMenu: NSMenu?
+    /// User chose 退出. Refresh must not order the panel back in while we tear down.
+    private var isQuitting = false
 
     static func main() {
         let app = NSApplication.shared
@@ -19,6 +29,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // watch-grok-bot.sh relaunches this app while Grok Bot is running.
+        // A user 退出 writes user-dismissed; if that relaunch already started, leave immediately.
+        let fromWatcher = consumeWatcherLaunch()
+        if fromWatcher && FileManager.default.fileExists(atPath: Self.dismissedPath) {
+            isQuitting = true
+            DispatchQueue.main.async {
+                NSApp.terminate(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { exit(0) }
+            }
+            return
+        }
+        if !fromWatcher {
+            clearUserDismissed()
+        }
+
         setupMenuBar()
         setupPanel()
         refresh()
@@ -29,8 +54,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        isQuitting = true
+        timer?.invalidate()
+        light?.stopBlink()
+        panel?.orderOut(nil)
+        return .terminateNow
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        isQuitting = true
+        timer?.invalidate()
+        light?.stopBlink()
+        panel?.orderOut(nil)
+    }
+
     func setupMenuBar() {
+        // Do not assign item.menu. A status-item menu opens under the menu-bar
+        // icon (upper area of the front window), not next to the traffic light.
+        lightMenu = makeControlMenu()
+        item.menu = nil
+        item.button?.imagePosition = .imageOnly
+        item.button?.target = self
+        item.button?.action = #selector(showLightMenu(_:))
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+
+    func makeControlMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.autoenablesItems = false
         menu.addItem(NSMenuItem(title: "回到当前任务", action: #selector(returnToCurrentTask), keyEquivalent: "t"))
         menu.addItem(NSMenuItem(title: "显示/隐藏", action: #selector(togglePanel), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "复制状态", action: #selector(copyStatus), keyEquivalent: "c"))
@@ -39,8 +91,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q"))
         for m in menu.items { m.target = self }
-        item.menu = menu
-        item.button?.imagePosition = .imageOnly
+        return menu
+    }
+
+    /// Pop the control menu beside the pixel light. Screen coordinates, origin bottom-left.
+    /// `popUp` treats `origin` as the menu's top-left.
+    @objc func showLightMenu(_ sender: Any?) {
+        if isQuitting { return }
+        let menu = lightMenu ?? makeControlMenu()
+        lightMenu = menu
+        menu.update()
+        var size = menu.size
+        if size.width < 1 || size.height < 1 {
+            let rows = max(menu.items.count, 1)
+            size = NSSize(width: 220, height: CGFloat(rows) * 24)
+        }
+        let screenRect = screenForPanel()?.visibleFrame
+            ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
+        let origin = placeMenu(light: panel.frame, screen: screenRect, menu: size)
+        NSApp.activate(ignoringOtherApps: true)
+        menu.popUp(positioning: nil, at: origin, in: nil)
+    }
+
+    func screenForPanel() -> NSScreen? {
+        if let screen = panel?.screen { return screen }
+        guard let panel else { return NSScreen.main }
+        let center = CGPoint(x: panel.frame.midX, y: panel.frame.midY)
+        return NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main
     }
 
     func setupPanel() {
@@ -64,11 +141,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         light = PixelTrafficLightView(frame: NSRect(x: 0, y: 0, width: w, height: h), scale: scale)
         light.onLeft = { [weak self] key in self?.handleLeft(key) }
-        light.onRight = { [weak self] in self?.item.button?.performClick(nil) }
+        light.onRight = { [weak self] in self?.showLightMenu(nil) }
         panel.contentView = light
     }
 
     func refresh() {
+        if isQuitting { return }
         let s = loadStatus()
         light.state = s.state
         light.needsDisplay = true
@@ -183,12 +261,92 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func ackYellow() { writeAck(kind: "ack_yellow", note: "user acknowledged") }
     @objc func needHelp() { writeAck(kind: "need_help", note: "user needs support") }
-    @objc func quit() { NSApp.terminate(nil) }
+    /// Menu 退出. Writes the marker watch-grok-bot.sh honors, then tears the UI down.
+    /// `terminate` from a menu action is often cancelled when menu tracking ends,
+    /// so a short-delayed `exit` is the backstop that actually ends the process.
+    @objc func quit() {
+        if isQuitting { return }
+        isQuitting = true
+        timer?.invalidate()
+        timer = nil
+        light?.stopBlink()
+        writeUserDismissed()
+        panel?.orderOut(nil)
+        NSStatusBar.system.removeStatusItem(item)
+        DispatchQueue.main.async {
+            NSApp.terminate(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { exit(0) }
+        }
+    }
+
+    func writeUserDismissed() {
+        let dir = Self.supportDirectory
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        try? Data(stamp.utf8).write(to: URL(fileURLWithPath: Self.dismissedPath), options: .atomic)
+    }
+
+    func clearUserDismissed() {
+        try? FileManager.default.removeItem(atPath: Self.dismissedPath)
+    }
+
+    /// True when watch-grok-bot.sh started this process (token file and/or env).
+    /// The token is always removed so a later manual launch is not mistaken for the watcher.
+    func consumeWatcherLaunch() -> Bool {
+        let url = URL(fileURLWithPath: Self.watcherTokenPath)
+        var freshToken = false
+        if let raw = try? String(contentsOf: url, encoding: .utf8),
+           let ts = TimeInterval(raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            freshToken = abs(Date().timeIntervalSince1970 - ts) <= 30
+        }
+        try? FileManager.default.removeItem(at: url)
+        let env = ProcessInfo.processInfo.environment["XIAOMEI_SIGNAL_LAUNCHED_BY_WATCHER"] == "1"
+        return env || freshToken
+    }
 
     func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
+}
+
+/// Top-left of the control menu in screen coordinates (origin bottom-left, y up).
+/// Default: immediately to the right of the light, top edges aligned (menu grows down).
+/// Near the right edge the menu flips to the left so it stays on screen.
+/// Near the bottom (or when growing down would leave the screen) the menu grows upward,
+/// with its bottom edge on the light's bottom edge.
+func placeMenu(light: CGRect, screen: CGRect, menu: CGSize, gap: CGFloat = 6, margin: CGFloat = 8) -> CGPoint {
+    var minX = screen.minX + margin
+    var minY = screen.minY + margin
+    var maxX = screen.maxX - margin
+    var maxY = screen.maxY - margin
+    if maxX - minX < 40 || maxY - minY < 40 {
+        minX = screen.minX
+        minY = screen.minY
+        maxX = screen.maxX
+        maxY = screen.maxY
+    }
+
+    var x = light.maxX + gap
+    if x + menu.width > maxX {
+        x = light.minX - gap - menu.width
+    }
+    if x < minX { x = minX }
+    if x + menu.width > maxX {
+        x = max(minX, maxX - menu.width)
+    }
+
+    var top = light.maxY
+    let downwardClips = top - menu.height < minY
+    let nearBottom = (light.minY - minY) < (menu.height * 0.5)
+    if downwardClips || nearBottom {
+        top = light.minY + menu.height
+    }
+    if top > maxY { top = maxY }
+    if top - menu.height < minY {
+        top = min(maxY, minY + menu.height)
+    }
+    return CGPoint(x: x, y: top)
 }
 
 final class PixelTrafficLightView: NSView {
@@ -215,6 +373,11 @@ final class PixelTrafficLightView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil { startBlink() }
+    }
+
+    func stopBlink() {
+        blinkTimer?.invalidate()
+        blinkTimer = nil
     }
 
     private func startBlink() {

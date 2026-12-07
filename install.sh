@@ -52,6 +52,13 @@ plutil -lint "$PLIST" >/dev/null
 
 UID_NUM="$(id -u)"
 launchctl bootout "gui/$UID_NUM/$LABEL" 2>/dev/null || true
+# Drop a still-running light (old binary ignores user-dismissed) and the pre-rename bundle,
+# so the restarted watcher cannot resurrect 小梅信号灯.app after 退出.
+pkill -x XiaomeiSignal 2>/dev/null || true
+legacy="$HOME/Applications/小梅信号灯.app"
+if [ -d "$legacy" ]; then
+  rm -rf "$legacy"
+fi
 if ! launchctl bootstrap "gui/$UID_NUM" "$PLIST" 2>/dev/null; then
   launchctl unload "$PLIST" 2>/dev/null || true
   launchctl load -w "$PLIST"
@@ -59,5 +66,6 @@ fi
 
 echo "==> Done."
 echo "The light appears while Grok Bot is running (checked every 5 seconds)."
+echo "退出 closes it for good until you open the light yourself. Grok Bot quitting still turns it off."
 echo "Try: bash \"\$HOME/Library/Application Support/XiaomeiSignal/set-status\" yellow \"等你确认\" \"小梅\""
 echo "CLI watch: python3 \"\$HOME/Library/Application Support/XiaomeiSignal/show-status.py\" -w"

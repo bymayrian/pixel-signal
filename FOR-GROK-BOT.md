@@ -24,7 +24,7 @@
 - **禁止**：还在干活时报 yellow；用户已经回复、或你又开始干活了，要**立刻改回 green**。
 - 标错了就马上用 set-status 纠正，不要靠口头「记住」搪塞。
 
-- **macOS**：桌面像素灯 + 菜单栏图标（Swift App）。Grok Bot 在跑时灯会出现；退出后约 5 秒内关掉。
+- **macOS**：桌面像素灯 + 菜单栏图标（Swift App）。Grok Bot 在跑时灯会出现；Grok Bot 退出后约 5 秒内关掉。用户在灯的菜单里点「退出」后，灯会一直保持关闭，直到用户自己再打开；不要当成故障去重新打开。
 - **Linux / Windows**：同一套 `status.json` + `set-status`；**像素悬浮灯** `desktop_light.py`（pygame，效果对齐 macOS：影子随时间、可拖、置顶）；也可用终端 `show-status -w` 或可选托盘。
 
 **状态目录：**

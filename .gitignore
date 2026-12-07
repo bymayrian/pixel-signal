@@ -9,6 +9,8 @@ XiaomeiSignal
 # Runtime files (created at run time, never commit)
 status.json
 user-ack.json
+user-dismissed
+launched-by-watcher
 current-task.md
 *.log
 watch.out
