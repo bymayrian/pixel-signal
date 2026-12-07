@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var light: PixelTrafficLightView!
     var timer: Timer?
     var lightMenu: NSMenu?
+    /// User chose 显示/隐藏 → hide. Refresh must not force the panel visible again.
+    private var isHiddenByUser = false
     /// User chose 退出. Refresh must not order the panel back in while we tear down.
     private var isQuitting = false
 
@@ -70,14 +72,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func setupMenuBar() {
-        // Do not assign item.menu. A status-item menu opens under the menu-bar
-        // icon (upper area of the front window), not next to the traffic light.
-        lightMenu = makeControlMenu()
-        item.menu = nil
+        // Status-bar icon gets its own menu under the menu bar;
+        // right-clicking the floating pixel light pops lightMenu right at the light.
+        item.menu = makeControlMenu()
         item.button?.imagePosition = .imageOnly
-        item.button?.target = self
-        item.button?.action = #selector(showLightMenu(_:))
-        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        lightMenu = makeControlMenu()
     }
 
     func makeControlMenu() -> NSMenu {
@@ -94,13 +93,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return menu
     }
 
-    /// Pop the control menu beside the pixel light. Screen coordinates, origin bottom-left.
-    /// `popUp` treats `origin` as the menu's top-left.
-    @objc func showLightMenu(_ sender: Any?) {
+    /// Pop the control menu right at the click point on the pixel light (or beside its housing if no event).
+    func showLightMenu(with event: NSEvent?) {
         if isQuitting { return }
         let menu = lightMenu ?? makeControlMenu()
         lightMenu = menu
         menu.update()
+        if let event, let light {
+            let point = light.convert(event.locationInWindow, from: nil)
+            menu.popUp(positioning: nil, at: point, in: light)
+            return
+        }
         var size = menu.size
         if size.width < 1 || size.height < 1 {
             let rows = max(menu.items.count, 1)
@@ -108,8 +111,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let screenRect = screenForPanel()?.visibleFrame
             ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
-        let origin = placeMenu(light: panel.frame, screen: screenRect, menu: size)
-        NSApp.activate(ignoringOtherApps: true)
+        // Housing occupies grid x: 9..<20, y: 3..<36 inside the 30x42 canvas.
+        let s = light?.scale ?? 4
+        let lampRect = CGRect(
+            x: panel.frame.minX + 9 * s,
+            y: panel.frame.minY + 3 * s,
+            width: 11 * s,
+            height: 33 * s
+        )
+        let origin = placeMenu(light: lampRect, screen: screenRect, menu: size)
         menu.popUp(positioning: nil, at: origin, in: nil)
     }
 
@@ -141,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         light = PixelTrafficLightView(frame: NSRect(x: 0, y: 0, width: w, height: h), scale: scale)
         light.onLeft = { [weak self] key in self?.handleLeft(key) }
-        light.onRight = { [weak self] in self?.showLightMenu(nil) }
+        light.onRight = { [weak self] event in self?.showLightMenu(with: event) }
         panel.contentView = light
     }
 
@@ -154,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tip = [s.label, s.detail, s.updatedAt].filter { !$0.isEmpty }.joined(separator: "\n")
         item.button?.toolTip = tip
         light.toolTip = tip
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        if !isHiddenByUser && !panel.isVisible { panel.orderFrontRegardless() }
     }
 
     func makeBarImage(active: String) -> NSImage {
@@ -253,7 +263,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func togglePanel() {
-        if panel.isVisible { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+        if panel.isVisible {
+            isHiddenByUser = true
+            panel.orderOut(nil)
+        } else {
+            isHiddenByUser = false
+            panel.orderFrontRegardless()
+        }
     }
     @objc func copyStatus() {
         let s = loadStatus()
@@ -290,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? FileManager.default.removeItem(atPath: Self.dismissedPath)
     }
 
-    /// True when watch-grok-bot.sh started this process (token file and/or env).
+    /// True when watch-grok-bot.sh started this process (CLI arg, token file, and/or env).
     /// The token is always removed so a later manual launch is not mistaken for the watcher.
     func consumeWatcherLaunch() -> Bool {
         let url = URL(fileURLWithPath: Self.watcherTokenPath)
@@ -300,8 +316,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             freshToken = abs(Date().timeIntervalSince1970 - ts) <= 30
         }
         try? FileManager.default.removeItem(at: url)
+        let arg = CommandLine.arguments.contains("--launched-by-watcher")
         let env = ProcessInfo.processInfo.environment["XIAOMEI_SIGNAL_LAUNCHED_BY_WATCHER"] == "1"
-        return env || freshToken
+        return arg || env || freshToken
     }
 
     func copy(_ text: String) {
@@ -356,7 +373,7 @@ final class PixelTrafficLightView: NSView {
         }
     }
     var onLeft: ((String) -> Void)?
-    var onRight: (() -> Void)?
+    var onRight: ((NSEvent) -> Void)?
     let scale: CGFloat
     private var blinkOn = true
     private var blinkTimer: Timer?
@@ -631,6 +648,12 @@ final class PixelTrafficLightView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            mouseDownScreen = nil
+            mouseDownTime = 0
+            onRight?(event)
+            return
+        }
         // Record press only — do not return-to-task yet (drag must not trigger it)
         mouseDownScreen = NSEvent.mouseLocation
         mouseDownTime = ProcessInfo.processInfo.systemUptime
@@ -651,5 +674,5 @@ final class PixelTrafficLightView: NSView {
         onLeft?(key(at: p) ?? "green")
     }
 
-    override func rightMouseDown(with event: NSEvent) { onRight?() }
+    override func rightMouseDown(with event: NSEvent) { onRight?(event) }
 }

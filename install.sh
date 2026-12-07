@@ -52,9 +52,11 @@ plutil -lint "$PLIST" >/dev/null
 
 UID_NUM="$(id -u)"
 launchctl bootout "gui/$UID_NUM/$LABEL" 2>/dev/null || true
+pkill -f "XiaomeiSignal/watch-grok-bot.sh" 2>/dev/null || true
 # Drop a still-running light (old binary ignores user-dismissed) and the pre-rename bundle,
 # so the restarted watcher cannot resurrect 小梅信号灯.app after 退出.
 pkill -x XiaomeiSignal 2>/dev/null || true
+rm -f "$SUPPORT_DIR/user-dismissed" "$SUPPORT_DIR/launched-by-watcher"
 legacy="$HOME/Applications/小梅信号灯.app"
 if [ -d "$legacy" ]; then
   rm -rf "$legacy"

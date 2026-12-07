@@ -43,7 +43,7 @@ AI 助手干活时用一条命令把灯切到 绿 / 黄 / 红，你瞄一眼就�
 - **状态文字与来源 agent**：鼠标悬停在灯或菜单栏图标上，提示框显示 状态标签、内容（带 `【agent 名】` 前缀）和更新时间。文字不直接画在灯上。
 - **影子随时间变化**：按本机本地时间计算地面投影的方向、长度和深浅（早/午/晚/夜）。
 - **单击灯**（轻点，不是拖动）：把 Grok Bot 切到前台，弹通知，并更新 `current-task.md`、`user-ack.json`。
-- **右键灯，或点击菜单栏小图标**：控制菜单出现在信号灯旁边，而不是菜单栏下方。灯靠屏幕右边缘时菜单翻到灯的左侧；灯靠屏幕底部时菜单向上展开，整份菜单留在屏幕内。菜单项：回到当前任务、显示/隐藏、复制状态、我已知晓、需支援、退出。
+- **右键灯 / 点击菜单栏小图标**：在像素灯上右键（或 Ctrl+左键），控制菜单直接就近弹在鼠标与信号灯位置（自动贴合屏幕边缘，不会跑到右上角菜单栏）；点击顶部菜单栏小图标则在菜单栏下方弹出。菜单项：回到当前任务、显示/隐藏、复制状态、我已知晓、需支援、退出。
 - **退出**：灯窗口和菜单栏图标马上消失，进程结束。Grok Bot 仍在运行时，监视脚本不会把灯再拉起来。只有你自己再次打开灯，才会恢复「Grok Bot 在就自动出现」。Grok Bot 自己退出时，灯仍会在约 5 秒内关掉（这次关掉不会当成你点了退出）。
 - 读不到 `status.json` 时显示红灯“读不到状态”。App 每秒读取一次状态文件。
 
@@ -259,7 +259,7 @@ git clone https://github.com/bymayrian/pixel-signal.git && cd pixel-signal && ba
 bash "$HOME/Library/Application Support/XiaomeiSignal/set-status" green|yellow|red "<text>" "<agent>"
 ```
 
-Right-click the light (or click the menu-bar icon) and the menu opens beside the light: it flips inward at a screen edge, and grows upward when the light is near the bottom. **Quit** closes the window and process; the Grok Bot watcher does not bring it back until you open the light yourself.
+Right-click the light and the context menu opens right at the light (clicking the menu-bar icon opens it under the menu bar). **Quit** closes the window and process; the Grok Bot watcher does not bring it back until you open the light yourself.
 
 ### Linux
 

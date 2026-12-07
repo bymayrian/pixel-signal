@@ -54,9 +54,9 @@ launch_signal() {
     rm -f "$WATCHER_TOKEN"
     return 0
   fi
-  # `open` detaches the app from this launchd job. The token tells the app
+  # `open` detaches the app from this launchd job. The CLI flag + token tell the app
   # this start was ours, so a quit that raced the open is still honored.
-  if open "$app" >/dev/null 2>&1; then
+  if open "$app" --args --launched-by-watcher >/dev/null 2>&1; then
     return 0
   fi
   XIAOMEI_SIGNAL_LAUNCHED_BY_WATCHER=1 "$bin" >/dev/null 2>&1 &
